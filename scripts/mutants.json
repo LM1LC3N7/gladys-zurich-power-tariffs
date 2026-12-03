@@ -1,0 +1,134 @@
+[
+  {
+    "name": "unknown price published as 0",
+    "file": "src/app.js",
+    "from": "if (typeof value !== 'number' || !Number.isFinite(value)) continue;",
+    "to": "if (value === undefined) continue;"
+  },
+  {
+    "name": "fallback before the deadline",
+    "file": "src/app.js",
+    "from": "if (now < deadlineOf(date)) return undefined;",
+    "to": ""
+  },
+  {
+    "name": "late publication counts",
+    "file": "src/tariffs.js",
+    "from": "return day.published === null || day.published <= deadlineOf(date);",
+    "to": "return true;"
+  },
+  {
+    "name": "2027 deadline at midnight",
+    "file": "src/tariffs.js",
+    "from": "midnight - 4 * 60 * MINUTE",
+    "to": "midnight"
+  },
+  {
+    "name": "tomorrow read before 18:05",
+    "file": "src/app.js",
+    "from": "if (t.h > READ_HOUR || (t.h === READ_HOUR && t.mi >= READ_MINUTE)) dates.push",
+    "to": "dates.push"
+  },
+  {
+    "name": "complete day read again",
+    "file": "src/app.js",
+    "from": "if (!complete(day)) wanted.push({ name, date });",
+    "to": "wanted.push({ name, date });"
+  },
+  {
+    "name": "no retry spacing when not published",
+    "file": "src/app.js",
+    "from": "const retry = later ? RETRY_TOMORROW : RETRY_TODAY;",
+    "to": "const retry = 0;"
+  },
+  {
+    "name": "no backoff doubling",
+    "file": "src/app.js",
+    "from": "Math.max(RETRY_MIN, previous * 2)",
+    "to": "RETRY_MIN"
+  },
+  {
+    "name": "pause ignored",
+    "file": "src/app.js",
+    "from": "if (this.pauseEnd !== undefined && mono < this.pauseEnd) return;",
+    "to": ""
+  },
+  {
+    "name": "Retry-After ignored",
+    "file": "src/app.js",
+    "from": "Math.max(PAUSE_MIN, err.retryAfter ?? 0, (this.pause?.delay ?? 0) * 2)",
+    "to": "Math.max(PAUSE_MIN, (this.pause?.delay ?? 0) * 2)"
+  },
+  {
+    "name": "attempt not saved before the request",
+    "file": "src/app.js",
+    "from": "    this.waits.set(key, { at: this.monotonic() + RETRY_MIN, delay: previous?.delay ?? 0 });\n    await this.saveSoon();",
+    "to": "    await this.saveSoon();"
+  },
+  {
+    "name": "event after a long gap",
+    "file": "src/app.js",
+    "from": "q - prev.q > EVENT_MAX_AGE ||",
+    "to": ""
+  },
+  {
+    "name": "event on first level",
+    "file": "src/app.js",
+    "from": "if (!prev || prev.q >= q ||",
+    "to": "if ((prev && prev.q >= q) ||"
+  },
+  {
+    "name": "levels not saved",
+    "file": "src/app.js",
+    "from": "if (changed) await this.saveSoon();",
+    "to": ""
+  },
+  {
+    "name": "conflicting quarter kept",
+    "file": "src/tariffs.js",
+    "from": "for (const i of conflict) values[i] = null;",
+    "to": ""
+  },
+  {
+    "name": "negative price accepted",
+    "file": "src/tariffs.js",
+    "from": "v < 0 || v > MAX_PRICE",
+    "to": "v > MAX_PRICE"
+  },
+  {
+    "name": "flat day cheap",
+    "file": "src/levels.js",
+    "from": "if (values[i] < stats.max) levels[i] = 'cheap';",
+    "to": "levels[i] = 'cheap';"
+  },
+  {
+    "name": "save before /data read",
+    "file": "src/app.js",
+    "from": "    if (!this.loaded) return false;\n    const now",
+    "to": "    const now"
+  },
+  {
+    "name": "future pause trusted",
+    "file": "src/app.js",
+    "from": "until > now && until <= now + PAUSE_MAX",
+    "to": "until > now"
+  },
+  {
+    "name": "stale answer used after stop",
+    "file": "src/app.js",
+    "from": "      if (this.stale(gen)) return;\n      day = parseDay",
+    "to": "      day = parseDay"
+  },
+  {
+    "name": "size bound off",
+    "file": "src/http.js",
+    "from": "if (size > maxBytes) {",
+    "to": "if (false) {"
+  },
+  {
+    "name": "static partial day known",
+    "file": "src/app.js",
+    "from": "return complete(day) ? { values: day.values, source: 'fixed' } : undefined;",
+    "to": "return day ? { values: day.values, source: 'fixed' } : undefined;"
+  }
+]

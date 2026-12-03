@@ -1,45 +1,41 @@
 // -----------------------------------------------------------------------------
-// Integration configuration.
-//
-// The configuration is filled in by the user in Gladys, from the `config_schema`
-// declared in `gladys-assistant-integration.json`. The SDK fetches it for you
-// (`gladys.getConfig()`) and notifies you of every change through
-// `gladys.onConfigUpdated()`.
-//
-// This module only provides defaults and normalizes the received object, so the
-// rest of the code never has to deal with `undefined`.
+// The configuration the user fills (manifest `config_schema`), normalized: the
+// rest of the code never deals with `undefined` or strings from a form.
 // -----------------------------------------------------------------------------
 
-// Defaults: they MUST stay consistent with the `default` values declared in the
-// `config_schema` of the manifest.
-export const DEFAULT_CONFIG = {
-  latitude: 48.8566, // Paris
-  longitude: 2.3522,
-  unit: 'celsius', // 'celsius' | 'fahrenheit'
-  // Seconds between two reads of the polled sensors. Gladys polls at most once
-  // a minute: slower intervals are applied by skipping polls (see
-  // createPoller in src/devices/index.js).
-  poll_frequency: 300,
-  // Reserved key (NOT in config_schema): because the manifest declares both
-  // 'local' and 'cloud' in its `transports` field, Gladys shows a standard
-  // "Prefer the local connection" toggle and sends the user's choice here.
-  // Read-only for the integration; defaults to true.
-  GLADYS_PREFER_LOCAL: true,
+import { MAX_TARIFFS, QUARTERS_DEFAULT, QUARTERS_MAX } from './constants.js';
+import { TARIFFS, isTariff } from './tariffs.js';
+
+// Defaults: they MUST match the `default` values of the manifest. No default
+// tariff: a wrong one would go unnoticed (EKZ cannot tell which one is yours).
+export const DEFAULTS = {
+  cheap_quarters: QUARTERS_DEFAULT,
+  expensive_quarters: QUARTERS_DEFAULT,
 };
 
+const ORDER = Object.keys(TARIFFS);
+
+/** A whole number of quarters in 0..QUARTERS_MAX, else the default. */
+function quarters(value) {
+  if (value === undefined || value === null || value === '') return QUARTERS_DEFAULT;
+  const n = Number(value);
+  return Number.isInteger(n) && n >= 0 && n <= QUARTERS_MAX ? n : QUARTERS_DEFAULT;
+}
+
 /**
- * Merge the user config with the defaults.
- * @param {Record<string, unknown>} raw config returned by the SDK
+ * `{ tariffs, cheap, expensive, unknown }`: the tariffs chosen (an array or a
+ * comma-separated string), known ones only, in the order of TARIFFS, at most
+ * MAX_TARIFFS; `unknown` counts the values left out.
  */
 export function normalizeConfig(raw = {}) {
+  const list = Array.isArray(raw?.tariffs) ? raw.tariffs : String(raw?.tariffs ?? '').split(',');
+  const asked = new Set(list.map((t) => String(t).trim()).filter(Boolean));
+  const known = ORDER.filter((t) => asked.has(t));
+  const unknown = [...asked].filter((t) => !isTariff(t)).length;
   return {
-    ...DEFAULT_CONFIG,
-    ...raw,
-    // Force the types: config may arrive as strings from a form.
-    latitude: Number(raw.latitude ?? DEFAULT_CONFIG.latitude),
-    longitude: Number(raw.longitude ?? DEFAULT_CONFIG.longitude),
-    poll_frequency: Number(raw.poll_frequency ?? DEFAULT_CONFIG.poll_frequency),
-    // The preference is a boolean; anything but an explicit false means true.
-    GLADYS_PREFER_LOCAL: raw.GLADYS_PREFER_LOCAL !== false,
+    tariffs: known.slice(0, MAX_TARIFFS),
+    cheap: quarters(raw?.cheap_quarters),
+    expensive: quarters(raw?.expensive_quarters),
+    unknown: unknown + Math.max(0, known.length - MAX_TARIFFS),
   };
 }

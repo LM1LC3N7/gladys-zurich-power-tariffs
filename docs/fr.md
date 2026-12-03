@@ -1,67 +1,131 @@
-# Template de démonstration
+# Tarifs d’électricité de Zurich (EKZ)
 
-Ceci est la documentation utilisateur de l'intégration. Gladys ré-héberge ce
-fichier et affiche un lien **Documentation** permanent vers lui dans l'écran
-de configuration (dans la langue de l'utilisateur, avec l'anglais en repli) —
-c'est au moment de configurer que l'utilisateur en a le plus besoin. Gardez
-les courtes indications d'accueil dans les blocs `section` du `config_schema`
-du manifest ; mettez ici le pas-à-pas détaillé (captures d'écran, dépannage…).
+Intégration non officielle, non approuvée par EKZ. Elle affiche les tarifs
+d’électricité d’**EKZ** (Elektrizitätswerke des Kantons Zürich) pour chaque
+quart d’heure : le **tarif dynamique** (EKZ Energie Dynamisch + EKZ Netz 400D,
+prix qui changent toutes les 15 minutes) ou un tarif fixe (400ST, 400F,
+400WP), pour EKZ et EKZ Einsiedeln. Données : l’**API publique EKZ Tariffs**,
+sans compte ni clé. Rien n’est jamais piloté : l’intégration lit seulement des
+prix ; vos scènes décident quoi en faire.
 
-## Ce que vous obtenez
+Elle n’a jamais été testée avec un vrai contrat EKZ ni un vrai EMS : la
+lecture est vérifiée par les tests sur de vraies réponses de l’API (décembre
+2026), et l’API a été appelée pour de vrai depuis une machine de test. Signalez
+toute différence avec votre facture.
 
-Six appareils de démonstration apparaissent après l'installation : une
-station météo (vraies données Open-Meteo), un interrupteur, une lampe
-variable, une prise connectée avec mesure de puissance, un détecteur de
-mouvement et une caméra.
+## Votre tarif : à choisir vous-même
 
-## Configuration
+L’API publique donne **tous** les tarifs EKZ ; elle ne connaît pas votre point
+de mesure. Choisissez le vôtre (sur votre facture ou dans myEKZ). Limites à
+connaître :
 
-1. Ouvrez l'onglet **Configuration** de l'intégration.
-2. Renseignez la **latitude** et la **longitude** que la station météo de
-   démonstration doit observer (Paris par défaut), et choisissez votre unité
-   de température. L'**intervalle de rafraîchissement** règle la fréquence
-   de lecture de la station météo et de la puissance de la prise : toutes
-   les 5 minutes par défaut, toutes les minutes au plus.
-3. Enregistrez : les appareils apparaissent dans l'onglet **Découverte**,
-   prêts à être ajoutés.
+- le **tarif réseau dynamique (Netz 400D)** dépend de la zone de réseau de
+  votre poste de transformation (« Tarifcluster » d’EKZ) ; l’API publique donne
+  un seul profil, votre facture peut donc différer un peu. Le point d’accès
+  par client d’EKZ (`/customerTariffs`, connexion myEKZ, inscription de l’EMS
+  auprès d’EKZ) n’est pas utilisé dans cette version ;
+- prix **hors TVA** (8,1 %) et hors taxes régionales (fonds d’efficacité
+  énergétique, redevances de concession) ; les taxes de base mensuelles ne
+  sont pas comptées.
 
-Le réglage **Préférer la connexion locale** pilote la prise de
-démonstration : elle affiche en badge le canal réellement utilisé (local ou
-cloud), avec un point orange quand elle fonctionne en mode dégradé (local
-refusé, bascule cloud).
+## Mise en place
 
-## Actions
+1. Installez l’intégration (Gladys 5.3.0 ou plus récent).
+2. Dans sa configuration, choisissez **votre ou vos tarifs** (6 au plus, un
+   appareil chacun) :
+   - `Tarif dynamique EKZ 400D : énergie + réseau + taxes nationales`
+     (`integrated_400D`), le prix tout compris du tarif dynamique ;
+     Einsiedeln : `integrated_400D_E` ;
+   - `EKZ Energie Dynamisch : énergie seule` (`electricity_dynamic`) ;
+   - `EKZ Netz 400D avec taxes nationales : réseau seul`
+     (`grid_400D_inclFees`, et `_E` pour Einsiedeln) ;
+   - les tarifs fixes `400ST` (standard), `400F`, `400WP` (pompe à chaleur),
+     tout compris, pour EKZ et EKZ Einsiedeln.
+3. Réglez au besoin **Quarts d’heure bon marché par jour** et **Quarts
+   d’heure chers par jour** (16 chacun par défaut, soit 4 heures ; de 0 à 48)
+   pour les déclencheurs de scène.
+4. Créez les appareils dans **Découverte**.
 
-- **Tester le fournisseur météo** — effectue une requête en direct vers
-  Open-Meteo et affiche la température et l'humidité actuelles sous le
-  bouton.
-- **Identifier un appareil** — choisissez un de vos appareils dans la liste
-  et il se signale (la lampe de démonstration « clignote » dans les logs).
+Chaque appareil a six fonctions en lecture seule, en **CHF par kWh hors TVA** :
+prix actuel, quart d’heure suivant, minimum du jour, maximum du jour, moyenne
+du jour et moyenne de demain. Une valeur pas encore connue (demain avant sa
+publication, le quart d’heure suivant à 23 h 45) n’est pas publiée : elle
+n’apparaît jamais comme 0.
 
-## Scènes
+## Quand les prix sont lus
 
-L'intégration ajoute ses propres cartes à l'éditeur de scènes (Gladys 5.1
-ou plus récent), dans la catégorie **Intégrations** :
+EKZ publie les prix dynamiques du lendemain **chaque jour avant 18 h**.
+L’intégration lit chaque jour une fois : ceux du jour au démarrage si elle ne
+les a pas encore, ceux du lendemain à partir de **18 h 05**, puis toutes les 30
+minutes jusqu’à leur arrivée. Un jour lu en entier n’est plus relu (sauf `/data` illisible au redémarrage)
+(EKZ : une fois publiés, les prix ne changent pas). Ce qui a été lu est gardé
+dans `/data` (de la veille au lendemain) : un redémarrage ne refait pas de
+requête. Un jour commencé sans ses prix est redemandé toutes les heures.
 
-- **Mouvement détecté** (déclencheur) — lance la scène quand un détecteur
-  de démonstration voit bouger quelque chose. Choisissez éventuellement le
-  détecteur et ce qui a bougé (personne, animal) ; laissés vides, toute
-  détection correspond. Les actions suivantes peuvent lire ce qui a bougé
-  avec `{{triggerEvent.data.target}}`.
-- **Identifier un appareil** (action) — fait se signaler l'appareil choisi.
-  Elle indique si l'appareil a pu se signaler, pour que les actions
-  suivantes puissent en dépendre.
+Erreurs : une erreur réseau ou une réponse illisible est réessayée après 5
+minutes, puis 10, 20 et ainsi de suite jusqu’à une heure (30 minutes pour le
+lendemain). Une réponse 429 ou 5xx met toutes les requêtes en pause le temps
+demandé par EKZ (Retry-After), une minute au moins, doublée jusqu’à 6 heures ;
+la pause survit à un redémarrage. Les requêtes partent une par une, à 5
+secondes au moins d’écart, avec le User-Agent propre à l’intégration, réponses
+coupées à 256 ko et 30 secondes.
 
-## Tableau de bord
+## Repli : le tarif standard
 
-Ajoutez le widget **État de la démo** à un tableau de bord : il affiche en
-direct la température de la station météo et la puissance de la prise du
-bureau, la connexion utilisée par la prise (en orange si dégradée) et la
-position observée. Son bouton **Identifier la lampe** fait se signaler la
-lampe de démonstration.
+Règle d’EKZ : si les prix dynamiques d’un jour ne sont pas disponibles à temps
+sur son API (2026 : avant minuit ; à partir de 2027, la fiche tarifaire dit
+**avant 20 h la veille**), le **tarif standard** s’applique ce jour-là (EKZ
+Energie Erneuerbar, EKZ Netz 400ST). L’intégration la suit :
 
-## Dépannage
+- avant cette échéance, un jour sans prix reste inconnu (rien d’affiché) ;
+- après, l’intégration lit l’équivalent standard (`integrated_400ST` pour
+  `integrated_400D`, `electricity_standard`, `grid_400ST_inclFees`) et
+  l’affiche, en le disant dans le statut (« le tarif standard s’applique »),
+  dans le bouton Tester (« tarif standard, repli ») et dans la `source` des
+  événements de scène (`standard`) ;
+- des prix dynamiques publiés **après** l’échéance ne comptent pas (le tarif
+  standard s’applique, dit EKZ) ;
+- l’intégration ne peut pas distinguer sa propre panne réseau d’une panne
+  d’EKZ : si elle lit plus tard les prix dynamiques et que leur heure de
+  publication précède l’échéance, ils remplacent le repli.
 
-L'intégration journalise tout ce qu'elle fait : consultez les logs de
-l'intégration depuis l'interface Gladys (ou `docker logs` sur l'hôte) avec
-`LOG_LEVEL=debug` pour le détail complet.
+## Déclencheurs de scène
+
+- **Début / fin de prix bas EKZ** : le quart d’heure actuel fait (ne fait
+  plus) partie des _N_ moins chers du jour (_N_ = « Quarts d’heure bon marché
+  par jour »).
+- **Début / fin de prix haut EKZ** : de même avec les _N_ plus chers.
+
+À prix égal, le quart d’heure le plus tôt passe d’abord. Un quart d’heure au
+prix le plus haut du jour n’est jamais « bon marché », un au prix le plus bas
+jamais « cher » : un jour plat (tarif fixe, repli) n’a ni prix bas ni prix
+haut. Variables : `price` (CHF/kWh), `level` (`cheap`, `normal`,
+`expensive`), `source` (`dynamic`, `standard`, `fixed`) et `next_change`
+(heure ISO du prochain changement de niveau, vide si inconnue).
+
+Un événement par changement, au début du quart d’heure (quelques secondes
+après). Le premier niveau vu après une installation est seulement enregistré ;
+un redémarrage au milieu d’une période ne l’annonce pas de nouveau ; un
+changement manqué pendant un arrêt de plus de 2 heures n’est pas annoncé. Pour
+un seuil absolu (« prix sous 0,20 »), utilisez le **prix actuel** de
+l’appareil dans un déclencheur Gladys « valeur d’un appareil ».
+
+## Bouton Tester
+
+Affiche, pour chaque tarif, le prix actuel et sa source, celui du quart
+d’heure suivant, l’écart et la moyenne du jour, la moyenne de demain. Il ne
+fait aucune requête.
+
+## Statut
+
+« N tarif(s) suivi(s). Prix du jour connus pour K d’entre eux », puis, le cas
+échéant : le repli en cours, un tarif sans prix pour aujourd’hui, la dernière
+requête en échec, une pause demandée par EKZ, `/data` illisible, des valeurs
+de la configuration ignorées. « Connecté » signifie qu’au moins un tarif a ses
+prix du jour.
+
+## Données et crédits
+
+Source : API EKZ Tariffs (<https://api.tariffs.ekz.ch>), Elektrizitätswerke
+des Kantons Zürich. EKZ n’approuve pas cette intégration ; les prix affichés ne
+sont pas une facture. Détails dans `THIRD_PARTY_NOTICES.md`.

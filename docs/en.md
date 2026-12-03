@@ -1,61 +1,123 @@
-# Demo Devices Template
+# Zurich Power Tariffs (EKZ)
 
-This is the user documentation of the integration. Gladys re-hosts this file
-and shows a permanent **Documentation** link to it in the Configuration screen
-(in the user's language, with English as the fallback) — it is when
-configuring that the user needs it most. Keep the short onboarding hints in
-the `section` blocks of the manifest `config_schema`; put the long
-step-by-step (screenshots, troubleshooting…) here.
+Unofficial integration, not endorsed by EKZ. It shows the electricity tariffs
+of **EKZ** (Elektrizitätswerke des Kantons Zürich) for every quarter of an
+hour: the **dynamic tariff** (EKZ Energie Dynamisch + EKZ Netz 400D, prices
+that change every 15 minutes) or a fixed tariff (400ST, 400F, 400WP), for EKZ
+and EKZ Einsiedeln. Data: the public **EKZ Tariffs API**, without an account or
+a key. Nothing is ever controlled: the integration only reads prices; your
+scenes decide what to do with them.
 
-## What you get
+It has never been tested with a real EKZ contract or a real EMS: the reading is
+checked against real answers of the API (December 2026) by the tests, and the
+API was called for real from a test machine. Please report any difference with
+your bill.
 
-Six demo devices show up after installation: a weather station (real data
-from Open-Meteo), a switch, a dimmable light, a smart plug with power
-metering, a motion sensor and a camera.
+## Your tariff: choose it yourself
 
-## Configuration
+The public API gives **every** EKZ tariff; it does not know your metering
+point. Pick yours (on your bill or in myEKZ). Limits to know:
 
-1. Open the **Configuration** tab of the integration.
-2. Set the **latitude** and **longitude** the demo weather station should
-   observe (they default to Paris), and pick your temperature unit.
-   The **refresh interval** sets how often the weather station and the
-   plug's power are read: every 5 minutes by default, every minute at most.
-3. Save: the devices appear in the **Discovery** tab, ready to be added.
+- the **dynamic grid tariff (Netz 400D)** depends on the network area of your
+  transformer station (EKZ "Tarifcluster"); the public API gives one profile,
+  so your bill may differ slightly. The per-customer endpoint of EKZ
+  (`/customerTariffs`, myEKZ login, EMS registration with EKZ) is not used in
+  this version;
+- prices are **without VAT** (8.1 %) and without the regional fees (energy
+  efficiency fund, concession fees); the monthly base fees are not counted.
 
-The **Prefer the local connection** toggle drives the demo plug: it reports
-the channel it actually uses as a badge (local or cloud), with an orange dot
-when it runs degraded (local refused, cloud fallback).
+## Set up
 
-## Actions
+1. Install the integration (Gladys 5.3.0 or later).
+2. In its configuration, choose **your tariff(s)** (6 at most, one device
+   each):
+   - `EKZ dynamic tariff 400D: energy + grid + national fees` (`integrated_400D`),
+     the all-in price of the dynamic tariff; Einsiedeln: `integrated_400D_E`;
+   - `EKZ Energie Dynamisch: energy only` (`electricity_dynamic`);
+   - `EKZ Netz 400D with national fees: grid only` (`grid_400D_inclFees`, and
+     `_E` for Einsiedeln);
+   - the fixed tariffs `400ST` (standard), `400F`, `400WP` (heat pump), all-in,
+     for EKZ and EKZ Einsiedeln.
+3. Optionally set **Cheap quarters per day** and **Expensive quarters per day**
+   (16 each by default, 4 hours; 0 to 48) for the scene triggers.
+4. Create the devices in **Discovery**.
 
-- **Test the weather provider** — performs a live request to Open-Meteo and
-  shows the current temperature and humidity under the button.
-- **Identify a device** — pick one of your devices in the list and it will
-  signal itself (the demo light "blinks" in the logs).
+Each device has six read-only features, in **CHF per kWh without VAT**:
+price now, next quarter, today's lowest, today's highest, today's average and
+tomorrow's average. A value not known yet (tomorrow before its publication,
+the next quarter at 23:45) is not published: it never shows as 0.
 
-## Scenes
+## When prices are read
 
-The integration adds its own cards to the scene editor (Gladys 5.1 or
-later), under the **Integrations** category:
+EKZ publishes tomorrow's dynamic prices **every day before 18:00**. The
+integration reads each day once: today's at the start if it does not hold them
+yet, tomorrow's from **18:05**, again every 30 minutes until they come. A day
+fully read is not read again (EKZ: once published, prices do not change),
+unless `/data` was unreadable at a restart.
+What was read is kept in `/data` (yesterday to tomorrow), so a restart makes no
+new request. A day that has started without its prices is asked again every
+hour.
 
-- **Motion detected** (trigger) — starts the scene when a demo motion sensor
-  sees something move. Optionally pick the sensor and what moved (person,
-  animal); left empty, any detection matches. The following actions can
-  read what moved with `{{triggerEvent.data.target}}`.
-- **Identify a device** (action) — makes the chosen device signal itself.
-  It returns whether the device could signal itself, so the following
-  actions can depend on it.
+Errors: a network error or an unreadable answer is retried after 5 minutes,
+then 10, 20 and so on up to an hour (30 minutes for tomorrow). A 429 or a 5xx
+answer pauses every request for what EKZ asks (Retry-After), at least a
+minute, doubling up to 6 hours; the pause survives a restart. Requests go one
+at a time, at least 5 seconds apart, with the integration's own User-Agent,
+answers cut at 256 kB and 30 seconds.
 
-## Dashboard
+## Fallback: the standard tariff
 
-Add the **Demo status** widget to a dashboard: it shows the live
-temperature of the weather station and the power of the office plug, the
-connection the plug currently uses (orange when degraded) and the observed
-location. Its **Identify the light** button makes the demo light signal
-itself.
+EKZ rule: if the dynamic prices of a day are not available on its API in time
+(2026: by midnight; from 2027, the tariff sheet says by **20:00 the day
+before**), the **standard tariff** applies that day (EKZ Energie Erneuerbar,
+EKZ Netz 400ST). The integration follows it:
 
-## Troubleshooting
+- before that deadline, a day without prices stays unknown (nothing shown);
+- after it, the integration reads the standard counterpart (`integrated_400ST`
+  for `integrated_400D`, `electricity_standard`, `grid_400ST_inclFees`) and
+  shows it, said in the status ("the standard tariff applies"), in the Test
+  button ("standard tariff, fallback") and in the `source` of the scene events
+  (`standard`);
+- dynamic prices published **after** the deadline do not count (the standard
+  tariff applies, says EKZ);
+- the integration cannot tell its own network outage from an EKZ outage: if it
+  reads the dynamic prices later and their publication time is before the
+  deadline, they replace the fallback.
 
-The integration logs everything it does: check the integration logs from the
-Gladys UI (or `docker logs` on the host) with `LOG_LEVEL=debug` for the full
-detail.
+## Scene triggers
+
+- **EKZ low price started / ended**: the current quarter is (is no longer)
+  one of the _N_ cheapest of the day (_N_ = "Cheap quarters per day").
+- **EKZ high price started / ended**: the same with the _N_ dearest.
+
+Ties go to the earlier quarter. A quarter at the day's highest price is never
+"cheap", one at its lowest never "expensive": a flat day (fixed tariff, the
+fallback) has no low or high price. Variables: `price` (CHF/kWh), `level`
+(`cheap`, `normal`, `expensive`), `source` (`dynamic`, `standard`, `fixed`)
+and `next_change` (ISO time of the next change of level, empty when unknown).
+
+One event per change, at the start of the quarter (a few seconds after). The
+first level seen after an installation is only recorded; a restart inside a
+period does not announce it again; a change missed while the integration was
+stopped for more than 2 hours is not announced. For an absolute threshold
+("price below 0.20"), use the device's **price now** in a Gladys
+"device value" trigger.
+
+## Test button
+
+Shows, for each tariff, the price now and its source, the next quarter's,
+today's range and average and tomorrow's average. It makes no request.
+
+## Status
+
+"N tariff(s) followed. Prices of today known for K of them", then, when it
+applies: the fallback in use, a tariff without price for today, the last
+failed request, a pause asked by EKZ, `/data` unreadable, values of the
+configuration ignored. "Connected" means at least one tariff has its prices of
+today.
+
+## Data and credits
+
+Source: EKZ Tariffs API (<https://api.tariffs.ekz.ch>), Elektrizitätswerke
+des Kantons Zürich. EKZ does not endorse this integration; the prices shown
+are not a bill. Details in `THIRD_PARTY_NOTICES.md`.
