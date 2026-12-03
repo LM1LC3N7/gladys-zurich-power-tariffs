@@ -55,3 +55,5 @@
   the last level is kept in /data (no repeat after a restart).
 - Test button makes no request.
 - No widget, no energy contract template in v1.
+
+- Review r2 minor (`_lots/lot27/reviews/zurich-power-tariffs-r2.md`): a mutant moving the deadline one hour earlier survives (`src/app.js:388`): add an assertion "no standard value published between 23:30 and midnight" to the 2026 fallback test.
