@@ -10,6 +10,8 @@ the notes of the version's GitHub Release.
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-03
+
 ### Added
 
 - EKZ (Zurich) electricity tariffs from the public EKZ Tariffs API, without an
@@ -24,3 +26,6 @@ the notes of the version's GitHub Release.
 - Scene triggers "EKZ low price started/ended" and "EKZ high price
   started/ended", from the cheapest and dearest quarters of each day.
 - Test button: the prices held for each tariff, without a request.
+
+[Unreleased]: https://github.com/LM1LC3N7/gladys-zurich-power-tariffs/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/LM1LC3N7/gladys-zurich-power-tariffs/releases/tag/v0.1.1
