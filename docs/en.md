@@ -46,6 +46,11 @@ Each device has six read-only features, in **CHF per kWh without VAT**:
 price now, next quarter, today's lowest, today's highest, today's average and
 tomorrow's average. A value not known yet (tomorrow before its publication,
 the next quarter at 23:45) is not published: it never shows as 0.
+Gladys keeps the last value of a feature until a new one comes, so a tile
+without a new value is **not emptied**: from midnight until the tomorrow prices
+come (about 18:05), "Tomorrow average" still shows the previous value (the
+average of the day that has just started); during an outage, "Price now" stays
+at the last quarter known. Look at the time of the value.
 
 ## When prices are read
 
@@ -56,7 +61,8 @@ fully read is not read again (EKZ: once published, prices do not change),
 unless `/data` was unreadable at a restart.
 What was read is kept in `/data` (yesterday to tomorrow), so a restart makes no
 new request. A day that has started without its prices is asked again every
-hour.
+hour (a dynamic day: once after its deadline, it would be published too late
+anyway).
 
 Errors: a network error or an unreadable answer is retried after 5 minutes,
 then 10, 20 and so on up to an hour (30 minutes for tomorrow). A 429 or a 5xx

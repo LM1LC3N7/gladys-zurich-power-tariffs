@@ -51,6 +51,12 @@ prix actuel, quart d’heure suivant, minimum du jour, maximum du jour, moyenne
 du jour et moyenne de demain. Une valeur pas encore connue (demain avant sa
 publication, le quart d’heure suivant à 23 h 45) n’est pas publiée : elle
 n’apparaît jamais comme 0.
+Gladys garde la dernière valeur d’une fonction jusqu’à l’arrivée d’une
+nouvelle : une tuile sans nouvelle valeur n’est **pas vidée**. De minuit
+jusqu’à l’arrivée des prix de demain (vers 18 h 05), « moyenne de demain »
+montre encore l’ancienne valeur (la moyenne du jour qui vient de commencer) ;
+pendant une panne, « prix actuel » reste au dernier quart d’heure connu.
+Regardez l’heure de la valeur.
 
 ## Quand les prix sont lus
 
@@ -60,7 +66,8 @@ les a pas encore, ceux du lendemain à partir de **18 h 05**, puis toutes les 30
 minutes jusqu’à leur arrivée. Un jour lu en entier n’est plus relu (sauf `/data` illisible au redémarrage)
 (EKZ : une fois publiés, les prix ne changent pas). Ce qui a été lu est gardé
 dans `/data` (de la veille au lendemain) : un redémarrage ne refait pas de
-requête. Un jour commencé sans ses prix est redemandé toutes les heures.
+requête. Un jour commencé sans ses prix est redemandé toutes les heures (un jour
+dynamique : une fois après son échéance, il serait publié trop tard).
 
 Erreurs : une erreur réseau ou une réponse illisible est réessayée après 5
 minutes, puis 10, 20 et ainsi de suite jusqu’à une heure (30 minutes pour le

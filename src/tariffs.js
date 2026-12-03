@@ -63,6 +63,8 @@ export const componentOf = (name) => (TARIFFS[name] ?? STANDARDS[name])?.compone
 
 // A price above this (CHF per kWh, without VAT) is not a price: refused.
 export const MAX_PRICE = 5;
+// A dynamic price can be negative (surplus hours); bounded like the top.
+export const MIN_PRICE = -MAX_PRICE;
 // At most this many entries in an answer (a day has 92 to 100 quarters).
 const MAX_ENTRIES = 400;
 
@@ -97,7 +99,8 @@ function kwhPrice(entries) {
   if (values.length === 0) return undefined;
   const [v] = values;
   // A price is a plain number in its range; two different ones are not a price.
-  if (typeof v !== 'number' || !Number.isFinite(v) || v < 0 || v > MAX_PRICE) return undefined;
+  if (typeof v !== 'number' || !Number.isFinite(v) || v < MIN_PRICE || v > MAX_PRICE)
+    return undefined;
   if (values.some((x) => x !== v)) return undefined;
   return v;
 }
@@ -167,7 +170,7 @@ export function checkDay(raw, date) {
   if (!raw || typeof raw !== 'object' || !Array.isArray(raw.values)) return undefined;
   if (raw.values.length !== quartersOf(date)) return undefined;
   const values = raw.values.map((v) =>
-    typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= MAX_PRICE ? v : null,
+    typeof v === 'number' && Number.isFinite(v) && v >= MIN_PRICE && v <= MAX_PRICE ? v : null,
   );
   const published = Number.isFinite(raw.published) ? raw.published : null;
   return { published, values };

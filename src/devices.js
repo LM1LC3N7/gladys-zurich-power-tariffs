@@ -6,7 +6,7 @@
 // -----------------------------------------------------------------------------
 
 import { DEVICE_FEATURE_CATEGORIES, DEVICE_FEATURE_TYPES } from '@gladysassistant/integration-sdk';
-import { MAX_PRICE, TARIFFS } from './tariffs.js';
+import { MAX_PRICE, MIN_PRICE, TARIFFS } from './tariffs.js';
 
 export const DEVICE_TYPE = 'tariff';
 
@@ -37,7 +37,7 @@ export function buildDevice(gladys, name) {
       read_only: true,
       has_feedback: false,
       keep_history: f.history,
-      min: 0,
+      min: MIN_PRICE,
       max: MAX_PRICE,
     })),
   };

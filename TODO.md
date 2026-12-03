@@ -2,7 +2,7 @@
 
 ## Before announcing
 
-- [ ] Review r1 (xhigh: energy, cloud data).
+- [x] Review r1 (xhigh: energy, cloud data): fixes done (change-of-time and 6 h pause tests, bounded fake clock, negative prices, no useless hourly reads after the deadline, /data written when read again, standard read ahead from 23:30).
 - [ ] Turn on "Private vulnerability reporting" (SECURITY.md points there).
 - [ ] Add the `gladys-assistant-integration` topic at publication only.
 - [ ] Store field not set in the manifest: `keywords` (EKZ, Zürich, dynamic
@@ -22,6 +22,16 @@
       would give the exact one: out of v1.
 - [ ] No published quota: one request at a time, 5 s apart, about 1 to 3
       requests a day per tariff in normal use.
+- [ ] Negative prices are accepted down to -5 CHF/kWh (`MIN_PRICE`, `min` of the
+      features): the lower bound of EKZ's technical description was not found
+      in this repository, to check against the 2027 text.
+- [ ] A dynamic day answered without prices after its deadline is asked no
+      more (in memory only: asked once more after a restart).
+- [ ] Mutants that survive without gravity (a small test each, if wanted): R3
+      `published === null` counted in time (`src/tariffs.js`); R4 a wait in
+      /data beyond 6 h accepted; R9 a level in /data dated in the future
+      accepted; R15 `getConfig()` retry without doubling; R16 /data
+      overwriting a day already in memory.
 - [ ] Ideas: VAT option, regional fees, an energy contract template
       (delegated pricing) from these prices.
 

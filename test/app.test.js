@@ -8,6 +8,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createMemoryStore } from '../src/store.js';
+import { localMidnight } from '../src/time.js';
 import { USER_AGENT } from '../src/constants.js';
 import {
   DEVICE,
@@ -15,6 +16,7 @@ import {
   HOUR,
   MINUTE,
   NOW,
+  QUARTER,
   SECOND,
   STANDARD,
   TODAY,
@@ -101,15 +103,40 @@ test('fallback: a day starting without its dynamic prices takes the standard tar
   delete days[N][TOMORROW];
   const t = await setup({ net: apiNet(days), start: at(TODAY, '23:50') });
   await t.run();
-  assert.equal(t.net.count(S), 0, 'before the day, no fallback');
+  // The standard of tomorrow is read ahead (no gap at midnight) but not shown before the day.
+  assert.equal(t.net.count(S, TOMORROW), 1);
+  assert.equal(t.last(F(N, 'price')), dynamicPrice(95), 'before the day, no fallback');
   await t.advance(15 * MINUTE);
   assert.equal(t.net.count(S, TOMORROW), 1);
   assert.equal(t.last(F(N, 'price')), STANDARD);
   assert.match(t.status().message.en, /standard tariff applies/);
   const answer = await t.app.testConnection();
   assert.match(answer.en, /standard tariff, fallback/);
-  // Published in time after all (the integration's own outage): it replaces the fallback.
-  days[N][TOMORROW] = dayAnswer(N, TOMORROW, dynamicPrice);
+  // Answered without prices after the deadline: too late, never asked again.
+  await t.advance(30 * MINUTE);
+  const asked = t.net.count(N, TOMORROW);
+  assert.ok(asked >= 2, 'asked again before the deadline, then once after');
+  await t.advance(6 * HOUR);
+  assert.equal(t.net.count(N, TOMORROW), asked);
+  assert.equal(t.last(F(N, 'price')), STANDARD);
+  await t.app.stop();
+});
+
+test('fallback: a day missed by a network error and published in time replaces the standard', async () => {
+  const days = normalDays(N, S, [TODAY, TOMORROW]);
+  const base = apiNet(days);
+  let down = true;
+  const net = createNet((url, init) => {
+    if (down && new URL(url).searchParams.get('tariff_name') === N && url.includes('12-04T')) {
+      throw new TypeError('fetch failed');
+    }
+    return base.handler(url, init);
+  });
+  const t = await setup({ net, start: at(TODAY, '23:50') });
+  await t.run();
+  await t.advance(15 * MINUTE);
+  assert.equal(t.last(F(N, 'price')), STANDARD);
+  down = false;
   await t.advance(HOUR + MINUTE);
   assert.equal(t.last(F(N, 'price')), dynamicPrice(4));
   assert.doesNotMatch(t.status().message.en, /standard tariff/);
@@ -425,5 +452,82 @@ test('before the deadline of a day, a held standard day is never shown for it', 
   await t.run();
   assert.equal(t.last(F(N, 'tomorrow_average')), undefined);
   assert.equal(t.last(F(N, 'today_average')), 0.2475);
+  await t.app.stop();
+});
+
+// Prices that encode the quarter index (dynamicPrice(i)) on the days of the change of time.
+async function dayOfChange(date, checks) {
+  const days = { [N]: { [date]: dayAnswer(N, date, dynamicPrice) } };
+  const start = localMidnight(date) + 7 * QUARTER + 5 * MINUTE;
+  const t = await setup({ net: apiNet(days), start });
+  await t.run();
+  for (const [quarter, expected] of checks) {
+    const target = localMidnight(date) + quarter * QUARTER + 5 * MINUTE;
+    await t.advance(target - t.clock.now);
+    assert.equal(t.last(F(N, 'price')), dynamicPrice(expected), `price in quarter ${quarter}`);
+    assert.equal(t.last(F(N, 'next_price')), dynamicPrice(expected + 1), `next ${quarter}`);
+  }
+  await t.app.stop();
+}
+
+test('change of time to winter (100 quarters): each quarter has its own price', async () => {
+  // 02:05 summer time (8), 02:05 winter time (12), 03:05 (16): the index counts from midnight.
+  await dayOfChange('2026-10-25', [
+    [7, 7],
+    [8, 8],
+    [12, 12],
+    [16, 16],
+    [90, 90],
+  ]);
+});
+
+test('change of time to summer (92 quarters): each quarter has its own price', async () => {
+  // 01:05 (4), 03:05 summer time (8): there is no 02:xx.
+  await dayOfChange('2027-03-28', [
+    [7, 7],
+    [8, 8],
+    [12, 12],
+    [90, 90],
+  ]);
+});
+
+test('429 with a huge Retry-After: paused for 6 hours at most', async () => {
+  const store = createMemoryStore();
+  const net = createNet(() => json({}, 429, { 'retry-after': '7200000' }));
+  const t = await setup({ net, store });
+  await t.run();
+  assert.equal(net.calls.length, 1);
+  assert.match(t.status().message.en, /paused until 16:07/);
+  assert.ok(store.data.pause.until <= t.clock.now + 6 * HOUR);
+  await t.advance(5 * HOUR + 50 * MINUTE);
+  assert.equal(net.calls.length, 1);
+  await t.advance(30 * MINUTE);
+  assert.equal(net.calls.length, 2, 'asked again after the 6 hours');
+  await t.app.stop();
+});
+
+test('the next tick never comes before the quarter it waits for', async () => {
+  const t = await setup({ start: at(TODAY, '10:14') + 59 * SECOND });
+  await t.run(100);
+  assert.ok(
+    [...t.pending.values()].every((timer) => timer.at > t.clock.now),
+    'no timer already due',
+  );
+  assert.equal(t.last(F(N, 'price')), dynamicPrice(Q10));
+  await t.advance(3 * SECOND);
+  assert.equal(t.last(F(N, 'price')), dynamicPrice(Q10 + 1));
+  await t.app.stop();
+});
+
+test('/data readable again: what was read meanwhile is written at once', async () => {
+  const store = createMemoryStore({ keep: 1 });
+  store.unreadable = true;
+  const t = await setup({ store });
+  await t.run();
+  assert.equal(store.saves, 0);
+  store.unreadable = false;
+  await t.advance(11 * SECOND);
+  assert.ok(store.saves >= 1);
+  assert.ok(store.data.days?.[N]?.[TODAY], 'the day is in /data');
   await t.app.stop();
 });

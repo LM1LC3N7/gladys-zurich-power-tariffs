@@ -111,6 +111,7 @@ test('hostile answers: not the API, too many, out of range, off the grid, confli
           ...kwh(0.25),
           { unit: 'CHF_m', value: 3 },
         ]),
+        q('2026-12-03T02:15:00+01:00', '2026-12-03T02:30:00+01:00', kwh(-6)),
         q('2026-12-04T00:00:00+01:00', '2026-12-04T00:15:00+01:00', kwh(0.2)),
         q('nope', '2026-12-03T02:15:00+01:00', kwh(0.2)),
         null,
@@ -119,7 +120,9 @@ test('hostile answers: not the API, too many, out of range, off the grid, confli
     'integrated_400D',
     '2026-12-03',
   );
-  assert.deepEqual(d.values.slice(0, 9), [0.2, null, null, null, null, null, null, null, 0.25]);
+  assert.deepEqual(d.values.slice(0, 9), [0.2, null, -0.1, null, null, null, null, null, 0.25]);
+  // A negative price is one down to the bound; below it, not a price.
+  assert.equal(d.values[9], null);
   assert.equal(d.published, null);
   assert.ok(!complete(d));
   // A day kept in /data is checked again.

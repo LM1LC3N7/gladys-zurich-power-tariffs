@@ -54,7 +54,12 @@ export function createFakeClock(start) {
   async function advance(ms) {
     const target = clock.now + ms;
     await settle();
-    for (let i = 0; i < 100_000; i += 1) {
+    // A loop of timers due at one instant (a tick that re-arms itself at 0) or
+    // far too many timers fail the test at once instead of spinning for minutes.
+    let fired = 0;
+    let same = 0;
+    let last = -1;
+    for (;;) {
       let next;
       for (const [id, timer] of pending) {
         if (timer.at <= target && (!next || timer.at < next.timer.at)) next = { id, timer };
@@ -62,6 +67,12 @@ export function createFakeClock(start) {
       if (!next) break;
       pending.delete(next.id);
       clock.now = Math.max(clock.now, next.timer.at);
+      same = clock.now === last ? same + 1 : 0;
+      last = clock.now;
+      fired += 1;
+      if (same > 200 || fired > 20_000) {
+        throw new Error(`fake clock: runaway timers (${same} at one instant, ${fired} in all)`);
+      }
       next.timer.fn();
       await settle();
     }

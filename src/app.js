@@ -32,6 +32,7 @@ import {
   MAX_BYTES,
   PAUSE_MAX,
   PAUSE_MIN,
+  PREFETCH_MINUTE,
   QUARTER,
   READ_HOUR,
   READ_MINUTE,
@@ -108,6 +109,8 @@ export class ZurichTariffsApp {
     this.levels = {};
     /** "name|date" -> { at (monotonic), delay }: not asked again before `at`. */
     this.waits = new Map();
+    // Dynamic days answered without prices after their deadline: too late, not asked again.
+    this.closed = new Set();
     /** { until (wall), delay, status } of a 429/5xx pause; `pauseEnd` monotonic. */
     this.pause = null;
     this.pauseEnd = undefined;
@@ -231,6 +234,7 @@ export class ZurichTariffsApp {
         (data) => {
           this.storeRead = null;
           if (this.loaded) return;
+          const recovered = this.unreadable;
           this.loaded = true;
           this.unreadable = false;
           try {
@@ -238,6 +242,8 @@ export class ZurichTariffsApp {
           } catch (err) {
             this.log.warn(`/data: unexpected content ignored (${err?.name ?? 'Error'})`);
           }
+          // What was read meanwhile is written now, not at the next change of quarter.
+          if (recovered) this.saveSoon().catch(() => {});
         },
         (err) => {
           this.storeRead = null;
@@ -361,6 +367,9 @@ export class ZurichTariffsApp {
     for (const key of this.waits.keys()) {
       const [name, date] = key.split('|');
       if (!names.has(name) || !keep.has(date)) this.waits.delete(key);
+    }
+    for (const key of this.closed) {
+      if (!keep.has(key.split('|')[1])) this.closed.delete(key);
     }
   }
 
@@ -537,8 +546,11 @@ export class ZurichTariffsApp {
       for (const date of dates) {
         const day = this.days[name]?.[date];
         // A complete day never changes ("once published they do not change").
-        if (!complete(day)) wanted.push({ name, date });
-        if (isDynamic(name) && now >= deadlineOf(date) && !dynamicApplies(day, date)) {
+        // An answer without prices after the deadline: its publication will be too late.
+        if (!complete(day) && !this.closed.has(`${name}|${date}`)) wanted.push({ name, date });
+        // The standard of tomorrow is read ahead from PREFETCH, shown only from the deadline.
+        const ahead = date > t.date && t.h * 60 + t.mi >= PREFETCH_MINUTE;
+        if (isDynamic(name) && (now >= deadlineOf(date) || ahead) && !dynamicApplies(day, date)) {
           const standard = TARIFFS[name].standard;
           if (!complete(this.days[standard]?.[date])) wanted.push({ name: standard, date });
         }
@@ -605,6 +617,10 @@ export class ZurichTariffsApp {
     if (!complete(old) || complete(day)) (this.days[name] ??= {})[date] = day;
     if (complete(day)) {
       this.waits.delete(key);
+    } else if (isDynamic(name) && this.now() >= deadlineOf(date)) {
+      // Not there at the deadline: published late whenever it comes, so never asked again.
+      this.waits.delete(key);
+      this.closed.add(key);
     } else {
       // Not published yet: asked again later, never sooner.
       const retry = later ? RETRY_TOMORROW : RETRY_TODAY;

@@ -32,7 +32,7 @@
   {
     "name": "complete day read again",
     "file": "src/app.js",
-    "from": "if (!complete(day)) wanted.push({ name, date });",
+    "from": "if (!complete(day) && !this.closed.has(`${name}|${date}`)) wanted.push({ name, date });",
     "to": "wanted.push({ name, date });"
   },
   {
@@ -92,7 +92,7 @@
   {
     "name": "negative price accepted",
     "file": "src/tariffs.js",
-    "from": "v < 0 || v > MAX_PRICE",
+    "from": "v < MIN_PRICE || v > MAX_PRICE",
     "to": "v > MAX_PRICE"
   },
   {
@@ -130,5 +130,41 @@
     "file": "src/app.js",
     "from": "return complete(day) ? { values: day.values, source: 'fixed' } : undefined;",
     "to": "return day ? { values: day.values, source: 'fixed' } : undefined;"
+  },
+  {
+    "name": "quarter index from the wall clock (change of time)",
+    "file": "src/app.js",
+    "from": "prices?.values[(q - localMidnight(date)) / QUARTER]",
+    "to": "prices?.values[local(q).h * 4 + local(q).mi / 15]"
+  },
+  {
+    "name": "pause bound removed",
+    "file": "src/app.js",
+    "from": "        PAUSE_MAX,\n        Math.max(PAUSE_MIN,",
+    "to": "        Infinity,\n        Math.max(PAUSE_MIN,"
+  },
+  {
+    "name": "tick before the quarter",
+    "file": "src/app.js",
+    "from": "QUARTER - (now % QUARTER) + TICK_LATE",
+    "to": "QUARTER - (now % QUARTER) - TICK_LATE"
+  },
+  {
+    "name": "late dynamic day asked again",
+    "file": "src/app.js",
+    "from": "      this.closed.add(key);\n",
+    "to": ""
+  },
+  {
+    "name": "no read ahead of the standard",
+    "file": "src/app.js",
+    "from": "const ahead = date > t.date && t.h * 60 + t.mi >= PREFETCH_MINUTE;",
+    "to": "const ahead = false;"
+  },
+  {
+    "name": "no write when /data reads again",
+    "file": "src/app.js",
+    "from": "if (recovered) this.saveSoon().catch(() => {});",
+    "to": ""
   }
 ]

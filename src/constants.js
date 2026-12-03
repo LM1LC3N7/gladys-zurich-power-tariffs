@@ -26,6 +26,9 @@ export const DAY = 24 * HOUR;
 // RETRY_TOMORROW until it comes or the day starts.
 export const READ_HOUR = 18;
 export const READ_MINUTE = 5;
+// The standard tariff of tomorrow is read from 23:30 (minute of the day), for a dynamic day
+// still missing: it is not shown before the deadline, only ready at midnight.
+export const PREFETCH_MINUTE = 23 * 60 + 30;
 export const RETRY_TOMORROW = 30 * MINUTE;
 // A day that has started without its prices: asked again every RETRY_TODAY.
 export const RETRY_TODAY = HOUR;
