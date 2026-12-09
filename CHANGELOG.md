@@ -10,6 +10,8 @@ the notes of the version's GitHub Release.
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-09
+
 ### Changed
 
 - Cover: the official logo of EKZ (with its trademark notice)
@@ -31,5 +33,6 @@ the notes of the version's GitHub Release.
   started/ended", from the cheapest and dearest quarters of each day.
 - Test button: the prices held for each tariff, without a request.
 
-[Unreleased]: https://github.com/LM1LC3N7/gladys-zurich-power-tariffs/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/LM1LC3N7/gladys-zurich-power-tariffs/compare/v0.1.2...HEAD
+[0.1.2]: https://github.com/LM1LC3N7/gladys-zurich-power-tariffs/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/LM1LC3N7/gladys-zurich-power-tariffs/releases/tag/v0.1.1

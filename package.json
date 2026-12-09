@@ -1,6 +1,6 @@
 {
   "name": "gladys-zurich-power-tariffs",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": true,
   "description": "Unofficial EKZ (Zurich) electricity tariffs for Gladys Assistant: the price of every quarter of an hour, dynamic (400D) or fixed, read once a day from the public EKZ Tariffs API, with low/high price scene triggers. Read-only.",
   "type": "module",
