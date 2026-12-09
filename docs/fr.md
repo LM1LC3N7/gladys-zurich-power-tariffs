@@ -136,3 +136,5 @@ prix du jour.
 Source : API EKZ Tariffs (<https://api.tariffs.ekz.ch>), Elektrizitätswerke
 des Kantons Zürich. EKZ n’approuve pas cette intégration ; les prix affichés ne
 sont pas une facture. Détails dans `THIRD_PARTY_NOTICES.md`.
+
+EKZ et son logo sont des marques de l'entreprise EKZ (Elektrizitätswerke des Kantons Zürich). Cette intégration est non officielle, sans lien avec l'entreprise EKZ (Elektrizitätswerke des Kantons Zürich) ni approuvée par l'entreprise EKZ (Elektrizitätswerke des Kantons Zürich).

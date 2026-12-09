@@ -127,3 +127,5 @@ today.
 Source: EKZ Tariffs API (<https://api.tariffs.ekz.ch>), Elektrizitätswerke
 des Kantons Zürich. EKZ does not endorse this integration; the prices shown
 are not a bill. Details in `THIRD_PARTY_NOTICES.md`.
+
+EKZ and its logo are trademarks of Elektrizitätswerke des Kantons Zürich (EKZ). This integration is unofficial and is not affiliated with, endorsed or sponsored by Elektrizitätswerke des Kantons Zürich (EKZ).

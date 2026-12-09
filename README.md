@@ -28,3 +28,5 @@ node scripts/cover.mjs cover.png  # the store cover
 
 The release (version, image, GitHub Release) is made by the Release workflow
 of the template. Licensed under the Apache License 2.0 ([LICENSE](LICENSE)).
+
+EKZ and its logo are trademarks of Elektrizitätswerke des Kantons Zürich (EKZ). This integration is unofficial and is not affiliated with, endorsed or sponsored by Elektrizitätswerke des Kantons Zürich (EKZ).

@@ -22,3 +22,5 @@ day is shown instead, as EKZ applies it.
 ## npm dependencies
 
 - `@gladysassistant/integration-sdk` (Apache-2.0).
+
+EKZ and its logo are trademarks of Elektrizitätswerke des Kantons Zürich (EKZ). This integration is unofficial and is not affiliated with, endorsed or sponsored by Elektrizitätswerke des Kantons Zürich (EKZ).

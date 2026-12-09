@@ -37,6 +37,7 @@
 
 ## Decisions
 
+- **Logo (2026-12-09)**: official EKZ logo taken from the header of https://www.ekz.ch (ekz_logo.svg, unmodified); /de/ueber-ekz/rechtliches/nutzungsbedingungen.html only has a general clause (reproducing website elements needs written consent and a source), no rule on the logo or the marks; holder Elektrizitätswerke des Kantons Zürich (EKZ) read in the impressum. Trademark notice added.
 - Version 0.1.0 set by hand (package.json, lock, manifest, docker_image).
 - Name `gladys-zurich-power-tariffs` (descriptive, EKZ is a public company;
   "EKZ" in the description and docs), lot 27 question 2.
